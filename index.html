@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🎵 Tiendita de Música - GearCentral</title>
+
+    <style>
+    body {
+      font-family: system-ui, sans-serif;
+      background-color: #f4f4f4;
+      color: #333;
+      padding: 20px;
+      text-align: center;
+    }
+
+    h1 {
+      color: #c49b16;
+    }
+
+    .producto {
+      border: 1px solid #ccc;
+      background: white;
+      border-radius: 8px;
+      padding: 10px;
+      margin: 10px;
+      display: inline-block;
+      width: 220px;
+      vertical-align: top;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+
+    .producto img {
+      width: 100%;
+      height: 140px;
+      object-fit: cover;
+      border-radius: 4px;
+    }
+
+    .producto button,
+    .carrito button {
+      background-color: #2b9348;
+      border: none;
+      color: white;
+      padding: 8px;
+      margin-top: 5px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+
+    .producto button:hover { background-color: #238a3a; }
+
+    .carrito {
+      margin-top: 30px;
+      padding: 15px;
+      background: #fff;
+      border-radius: 8px;
+      text-align: left;
+      display: inline-block;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+
+    .carrito h2 { color: #c49b16; }
+
+    .carrito button.vaciar {
+      background-color: #d00000;
+      margin-top: 10px;
+    }
+
+    .carrito button.vaciar:hover { background-color: #a00000; }
+
+    .info-note {
+      font-size: 0.85rem;
+      color: #666;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+
+    <h1>🎵 Tiendita de Música - GearCentral</h1>
+
+  <div id="productos"></div>
+
+  <div class="carrito">
+    <h2>🧾 Carrito de Compras</h2>
+    <ul id="lista-carrito"></ul>
+    <p><strong>Total: <span id="total">0</span></strong></p>
+    <button class="vaciar" onclick="vaciarCarrito()">🗑️ Vaciar Carrito</button>
+
+        <div id="paypal-button-container" style="display:none; margin-top:10px;"></div>
+    <div id="card-pay-container" style="display:none; margin-top:10px;">
+      <button id="btn-card-pay">💳 Pagar con Tarjeta (demo)</button>
+      <p class="info-note">
+        Este botón de tarjeta es solo de demostración.<br>
+        Para pagos reales deberás integrar Stripe o PayPal real.
+      </p>
+    </div>
+  </div>
+
+    <script src="https://www.paypal.com/sdk/js?client-id=sb&components=buttons&currency=USD"></script>
+
+    <script>
+    // ======== CONFIG ========
+    const CONVERSION_RATE_COP_TO_USD = 3800; // 1 USD ≈ 3800 COP (ajusta si quieres)
+
+    // ======== DATASET DE PRODUCTOS ========
+    const productos = [
+      { id: 1, nombre: "Guitarra Acústica Yamaha F310", precio: 690000, imagen: "https://encrypted-tbn2.gstatic.com/shopping?q=tbn:ANd9GcRa6YAbDLZJE8vPcJdNa4V-XzSlWyByjEbJpVrky5VHMzXnyPbHT10tH1fRrPG2RW6ZUPstgYjk0UGKw5FwBzos_IoWrTdqWJ8ZV_y5ps9p7hXBiOSnf2p3rg" },
+      { id: 2, nombre: "Teclado MIDI Akai MPK Mini", precio: 520000, imagen: "https://encrypted-tbn3.gstatic.com/shopping?q=tbn:ANd9GcQPm90aobXSM6afS0OVfq9nYfoPGdEndizb56Bo5bFxexpdoVWe2BXOnkQyqQRTw__bN2AXNr4FRMtxxDc19CGoklPCZpiVq4KN1x0ULZpBjdtDnLEyFHg3mQ" },
+      { id: 3, nombre: "Audífonos de Estudio Beyerdynamic DT990", precio: 680000, imagen: "https://thebassvalley.com/wp-media/uploads/2021/04/auriculares-de-estudio-BEYERDYNAMIC-DT-990-PRO-1-blackwhite-1.jpg" },
+      { id: 4, nombre: "Micrófono Condensador Behringer TM1", precio: 430000, imagen: "https://www.b2bmusicstore.com.ar/wp-content/uploads/microfono-condensador-behringer-tm1.jpg" },
+      { id: 5, nombre: "Paquete de Cuerdas Ernie Ball 10-46", precio: 45000, imagen: "https://ortizo.com.co/cdn/shop/products/AG8233_e17af515-47d7-4ed9-8e39-642996abe468.png?v=1755619784&width=480" }
+    ];
+
+    // ======== VARIABLES ========
+    const carrito = [];
+    const contenedorProductos = document.getElementById("productos");
+    const listaCarrito = document.getElementById("lista-carrito");
+    const totalCarrito = document.getElementById("total");
+    const paypalContainer = document.getElementById("paypal-button-container");
+    const cardPayContainer = document.getElementById("card-pay-container");
+    const btnCardPay = document.getElementById("btn-card-pay");
+    const money = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP" });
+
+    // ======== RENDER PRODUCTOS ========
+    function mostrarProductos() {
+      productos.forEach(prod => {
+        const div = document.createElement("div");
+        div.className = "producto";
+        div.innerHTML = `
+          <img src="${prod.imagen}" alt="${prod.nombre}">
+          <h3>${prod.nombre}</h3>
+          <p>Precio: ${money.format(prod.precio)}</p>
+          <button onclick="agregarAlCarrito(${prod.id})">Agregar al carrito</button>
+        `;
+        contenedorProductos.appendChild(div);
+      });
+    }
+
+    // ======== CARRITO ========
+    function agregarAlCarrito(id) {
+      const productoExistente = carrito.find(p => p.id === id);
+      if (productoExistente) productoExistente.cantidad++;
+      else carrito.push({ ...productos.find(p => p.id === id), cantidad: 1 });
+      actualizarCarrito();
+    }
+
+    function actualizarCarrito() {
+      listaCarrito.innerHTML = "";
+      let total = 0;
+      carrito.forEach(item => {
+        const li = document.createElement("li");
+        li.textContent = `${item.nombre} x${item.cantidad} - ${money.format(item.precio * item.cantidad)}`;
+        listaCarrito.appendChild(li);
+        total += item.precio * item.cantidad;
+      });
+      totalCarrito.textContent = money.format(total);
+
+      if (total > 0) {
+        paypalContainer.style.display = "block";
+        cardPayContainer.style.display = "block";
+        renderPayPal(total);
+      } else {
+        paypalContainer.style.display = "none";
+        cardPayContainer.style.display = "none";
+        paypalContainer.innerHTML = "";
+      }
+    }
+
+    function vaciarCarrito() {
+      if (confirm("¿Vaciar carrito?")) {
+        carrito.length = 0;
+        actualizarCarrito();
+      }
+    }
+
+    // ======== PAYPAL ========
+    function convertirCopAUsd(cop) {
+      return +(cop / CONVERSION_RATE_COP_TO_USD).toFixed(2);
+    }
+
+    let paypalRenderedFor = null;
+    function renderPayPal(totalCop) {
+      if (!window.paypal) return;
+      if (paypalRenderedFor === totalCop && paypalContainer.childElementCount > 0) return;
+      paypalRenderedFor = totalCop;
+
+      const usd = convertirCopAUsd(totalCop);
+      paypalContainer.innerHTML = "";
+
+      paypal.Buttons({
+        style: { layout: "vertical", color: "gold", shape: "rect", label: "pay" },
+        createOrder: (data, actions) =>
+          actions.order.create({
+            purchase_units: [{ amount: { value: usd.toFixed(2), currency_code: "USD" } }],
+          }),
+        onApprove: (data, actions) =>
+          actions.order.capture().then(details => {
+            alert(`Pago aprobado 🎉 Gracias, ${details.payer.name.given_name}!`);
+  S           carrito.length = 0;
+            actualizarCarrito();
+          }),
+        onError: err => alert("Error con PayPal: " + err.message),
+      }).render("#paypal-button-container");
+    }
+
+    // ======== BOTÓN TARJETA (DEMO) ========
+    btnCardPay?.addEventListener("click", () => {
+      const total = carrito.reduce((s, i) => s + i.precio * i.cantidad, 0);
+      if (total === 0) return alert("El carrito está vacío.");
+      const confirmado = confirm(`Simular pago con tarjeta por ${money.format(total)}?`);
+      if (confirmado) {
+        alert("Pago con tarjeta simulado correctamente ✅");
+        carrito.length = 0;
+        actualizarCarrito();
+      }
+    });
+
+    document.addEventListener("DOMContentLoaded", mostrarProductos);
+
+  </script>
+</body>
+</html>
